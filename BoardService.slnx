@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="src/src.csproj" />
+  <Project Path="src/BoardAPI.csproj" />
   <Project Path="tests/tests.csproj" />
 </Solution>
