@@ -17,7 +17,12 @@ public partial class AppDbContext : DbContext
     {
         modelBuilder.Entity<Board>(entity =>
         {
-            entity.ToTable("board", "boardservice");
+            entity.ToTable("board", "boardservice", t =>
+            {
+                t.HasCheckConstraint("ck_board_difficulty_range", "difficulty BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_board_tour_time_positive", "tour_time > 0");
+            });
+            
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.Id)
@@ -38,9 +43,6 @@ public partial class AppDbContext : DbContext
 
             entity.Property(e => e.Difficulty)
                 .HasColumnName("difficulty");
-
-            entity.HasCheckConstraint("ck_board_difficulty_range", "difficulty BETWEEN 1 AND 5");
-            entity.HasCheckConstraint("ck_board_tour_time_positive", "tour_time > 0");
         });
 
         modelBuilder.Entity<BoardChat>(entity =>

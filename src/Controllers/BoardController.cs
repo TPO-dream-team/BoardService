@@ -28,6 +28,27 @@ namespace BoardAPI.Controllers
         }
 
         //Board---------------
+        [HttpPost]
+        public async Task<IActionResult> CreateBoard([FromBody] Board board, CancellationToken cancellationToken)
+        {
+            if (board.ExpiryDate < DateOnly.FromDateTime(DateTime.UtcNow))
+                return BadRequest("Expiry date must be in the future.");
+            board.Id = Guid.NewGuid();
+            _context.Boards.Add(board);
+            await _context.SaveChangesAsync(cancellationToken);
+            return CreatedAtAction(nameof(GetBoardById), new { id = board.Id }, board);
+        }
+
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> DeleteBoard(Guid id, CancellationToken cancellationToken)
+        {
+            var board = await _context.Boards.FindAsync(new object[] { id }, cancellationToken);
+            if (board is null)
+                return NotFound();
+            _context.Boards.Remove(board);
+            await _context.SaveChangesAsync(cancellationToken);
+            return NoContent();
+        }
 
         [HttpGet]
         public async Task<IActionResult> GetBoards(CancellationToken cancellationToken)
@@ -92,10 +113,11 @@ namespace BoardAPI.Controllers
             var boardExists = await _context.Boards.AnyAsync(b => b.Id == id, cancellationToken);
             if (!boardExists)
                 return NotFound();
-
+            
             var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             if (!Guid.TryParse(userIdValue, out var userId))
                 return Unauthorized();
+            
 
             if (string.IsNullOrWhiteSpace(request.Message))
                 return BadRequest("Message is required.");
@@ -106,13 +128,38 @@ namespace BoardAPI.Controllers
                 BoardId = id,
                 UserId = userId,
                 Message = request.Message.Trim(),
-                Timestamp = DateTime.UtcNow
+                Timestamp = DateTime.Now
             };
 
             _context.BoardChats.Add(chat);
             await _context.SaveChangesAsync(cancellationToken);
 
             return Created($"/boards/{id}/chats", chat);
+        }
+
+        [Authorize]
+        [HttpDelete("{board_id:guid}/chats/{chat_id:guid}")]
+        public async Task<IActionResult> DeleteBoardChat(Guid board_id, Guid chat_id, CancellationToken cancellationToken)
+        {
+            var boardExists = await _context.Boards.AnyAsync(b => b.Id == board_id, cancellationToken);
+            if (!boardExists)
+                return NotFound();
+
+            var chat = await _context.BoardChats.FirstOrDefaultAsync(c => c.Id == chat_id && c.BoardId == board_id, cancellationToken);
+            if (chat is null)
+                return NotFound();
+            
+            var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!Guid.TryParse(userIdValue, out var userId))
+                return Unauthorized();
+
+            if (chat.UserId != userId)
+                return Forbid();
+            
+            _context.BoardChats.Remove(chat);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return NoContent();
         }
 
         private async Task<Dictionary<Guid, string>> GetUsernamesAsync(IEnumerable<Guid> userIds, CancellationToken cancellationToken)
